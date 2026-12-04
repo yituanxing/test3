@@ -2,6 +2,7 @@ name: Independent HDMI RTL verification
 on:
   push:
     branches: [test/k7-hdmi-rtl-20261205]
+    paths: ['rtl.v', 'tb_tmds.sv', 'tb_reader.sv', 'tb_pattern.sv', 'tb_pipeline.sv']
   workflow_dispatch:
 permissions:
   contents: read

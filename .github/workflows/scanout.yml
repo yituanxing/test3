@@ -1,0 +1,22 @@
+name: HDMI scanout extended recovery
+on:
+  push:
+    branches: [test/k7-hdmi-rtl-20261205]
+    paths: ['rtl.v', 'tb_scanout.sv', '.github/workflows/scanout.yml']
+permissions:
+  contents: read
+jobs:
+  scanout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y verilator
+      - name: Compile and execute fifty-frame RTL recovery suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          verilator --version
+          verilator --binary --timing --assert -Wno-fatal -j 2 --top-module tb_scanout rtl.v tb_scanout.sv
+          obj_dir/Vtb_scanout | tee scanout.log
+          grep -q 'PASS actual scanout RTL' scanout.log
