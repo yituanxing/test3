@@ -74,16 +74,30 @@ endmodule
 
 module k7_tmds(input wire clk,reset,input wire [7:0] d,input wire de,input wire [1:0] c,output reg [9:0] q);
     reg signed [5:0] disparity;
-    integer i, ones, qm_ones;
-    reg [8:0] qm;
-    reg signed [5:0] balance;
-    always @* begin
-        ones=0; for(i=0;i<8;i=i+1) ones=ones+d[i];
-        qm[0]=d[0]; qm[8]=!(ones>4 || (ones==4 && !d[0]));
-        for(i=1;i<8;i=i+1) qm[i]=qm[8] ? (qm[i-1]^d[i]) : ~(qm[i-1]^d[i]);
-        qm_ones=0; for(i=0;i<8;i=i+1) qm_ones=qm_ones+qm[i];
-        balance=2*qm_ones-8;
-    end
+    function [8:0] encode_qm;
+        input [7:0] data;
+        integer i, ones;
+        reg [8:0] m;
+        begin
+            ones=0;
+            for(i=0;i<8;i=i+1) ones=ones+data[i];
+            m[0]=data[0];
+            m[8]=!(ones>4 || (ones==4 && !data[0]));
+            for(i=1;i<8;i=i+1) m[i]=m[8] ? (m[i-1]^data[i]) : ~(m[i-1]^data[i]);
+            encode_qm=m;
+        end
+    endfunction
+    function signed [5:0] qm_balance;
+        input [7:0] data;
+        integer i, ones;
+        begin
+            ones=0;
+            for(i=0;i<8;i=i+1) ones=ones+data[i];
+            qm_balance=2*ones-8;
+        end
+    endfunction
+    wire [8:0] qm = encode_qm(d);
+    wire signed [5:0] balance = qm_balance(qm[7:0]);
     always @(posedge clk) begin
         if(reset) begin q<=10'b1101010100; disparity<=0; end
         else if(!de) begin
