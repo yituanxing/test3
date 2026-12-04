@@ -1,0 +1,26 @@
+name: Independent HDMI RTL verification
+on:
+  push:
+    branches: [test/k7-hdmi-rtl-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rtl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        top: [tb_tmds, tb_reader, tb_pattern, tb_pipeline]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Compile and simulate actual RTL
+        shell: bash
+        run: |
+          set -euo pipefail
+          iverilog -V
+          iverilog -g2012 -Wall -s ${{ matrix.top }} -o sim rtl.v ${{ matrix.top }}.sv
+          vvp sim | tee simulation.log
+          grep -q "PASS ${{ matrix.top }}" simulation.log
