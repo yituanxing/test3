@@ -1,0 +1,47 @@
+name: K7 Linux 5.16.14 simplefb RISC-V cross compilation
+on:
+  push:
+    branches: [test/k7-linux-fb-20261205]
+permissions:
+  contents: read
+jobs:
+  simplefb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RISC-V C toolchain and kernel host dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu make flex bison bc libssl-dev libelf-dev xz-utils
+      - name: Acquire exact released Linux 5.16.14 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://cdn.kernel.org/pub/linux/kernel/v5.x/linux-5.16.14.tar.xz -o linux.tar.xz
+          tar -xJf linux.tar.xz
+          test -f linux-5.16.14/drivers/video/fbdev/simplefb.c
+      - name: Validate display fragment against original upstream Rocket Linux configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://raw.githubusercontent.com/eugene-tarassov/vivado-risc-v/master/patches/linux.config -o linux-5.16.14/.config
+          test -s linux-5.16.14/.config
+          cd linux-5.16.14
+          bash scripts/kconfig/merge_config.sh -m .config ../k7_display.fragment
+          make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- olddefconfig
+          for k in FB FB_SIMPLE OF OF_RESERVED_MEM VT VT_CONSOLE FRAMEBUFFER_CONSOLE INPUT INPUT_EVDEV; do
+            grep -qx "CONFIG_${k}=y" .config || { echo "Missing required CONFIG_${k}=y"; exit 1; }
+          done
+          grep -qx '# CONFIG_DRM_SIMPLEDRM is not set' .config
+          echo "PASS Linux 5.16.14 Kconfig resolved K7 simplefb, framebuffer console, input"
+      - name: Compile actual RISC-V simplefb driver object
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd linux-5.16.14
+          make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- -j2 prepare
+          make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- -j2 drivers/video/fbdev/simplefb.o
+          test -s drivers/video/fbdev/simplefb.o
+          riscv64-linux-gnu-readelf -h drivers/video/fbdev/simplefb.o | grep -q 'RISC-V'
+          echo "PASS actual Linux 5.16.14 RISC-V simplefb.o cross compilation"
