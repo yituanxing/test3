@@ -1,0 +1,19 @@
+name: HDMI MMCM lost-lock recovery under active DMA
+on:
+  push:
+    branches: [test/k7-hdmi-integrated-20261205]
+permissions:
+  contents: read
+jobs:
+  clock-loss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Force pixel clock lock loss mid DMA and demand full-frame recovery
+        run: |
+          iverilog -g2012 -Wall -s tb_soc_reset -o clockloss.vvp k7_hdmi_top.v rtl.v tb_clockloss.sv mock_xpm_phy.v
+          vvp clockloss.vvp | tee clockloss.log
+          grep -q 'PASS forced HDMI clock loss mid AXI burst' clockloss.log
+          grep -q 'PASS HDMI SoC top lost-lock recovery with two 720p frames' clockloss.log
