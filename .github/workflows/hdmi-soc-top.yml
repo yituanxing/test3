@@ -1,0 +1,18 @@
+name: HDMI SoC Top behavioral FIFO reset integration
+on:
+  push:
+    branches: [test/k7-hdmi-integrated-20261205]
+permissions:
+  contents: read
+jobs:
+  soc-top:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: 50 MHz AXI / 74 MHz video, 2 frames including reset recovery
+        run: |
+          iverilog -g2012 -Wall -s tb_soc_reset -o soc_top.vvp k7_hdmi_top.v rtl.v tb_soc_reset.sv mock_xpm_phy.v
+          vvp soc_top.vvp | tee soc_top.log
+          grep -q 'PASS HDMI SoC top reset/relock and two 720p frames' soc_top.log
