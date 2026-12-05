@@ -1,0 +1,29 @@
+name: HDMI Digilent full VHDL hierarchy analysis
+on:
+  push:
+    branches: [test/k7-hdmi-integrated-20261205]
+permissions:
+  contents: read
+jobs:
+  vendor-hierarchy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: Analyze and elaborate actual manufacturer encoder serializer and wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p xilinx_unisim
+          ghdl -a --std=08 --work=unisim --workdir=xilinx_unisim unisim_components.vhd
+          ghdl -a --std=08 DVI_Constants.vhd
+          ghdl -a --std=08 SyncAsync.vhd
+          ghdl -a --std=08 SyncAsyncReset.vhd
+          ghdl -a --std=08 ClockGen_stub.vhd
+          ghdl -a --std=08 TMDS_Encoder.vhd
+          ghdl -a --std=08 -P./xilinx_unisim OutputSERDES.vhd
+          ghdl -a --std=08 -P./xilinx_unisim rgb2dvi.vhd
+          ghdl -a --std=08 -P./xilinx_unisim k7_vendor_dvi.vhd
+          ghdl -e --std=08 -P./xilinx_unisim k7_vendor_dvi
+          echo "PASS complete Digilent rgb2dvi VHDL hierarchy analysis and wrapper elaboration; OSERDESE2/OBUFDS stubbed"
