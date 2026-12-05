@@ -1,19 +1,40 @@
-name: HDMI vendor VHDL syntax audit
+name: HDMI manufacturer VHDL compiler and codec test
 on:
   push:
     branches: [test/k7-vhdl-audit-20261205]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  vendor-vhdl:
+  vendor:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ghdl
-      - name: Compile original vendor encoder (expected syntax check)
+      - name: Install GHDL
+        run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: Confirm vendor defect reproduces
+        shell: bash
         run: |
+          set -euo pipefail
+          mkdir asis
+          cd asis
+          ghdl -a --std=08 ../DVI_Constants.vhd
+          if ghdl -a --std=08 ../TMDS_Encoder_VENDOR_ASIS.vhd >error.txt 2>&1; then
+            echo "Unexpectedly accepted unpatched vendor syntax"; exit 1
+          fi
+          grep -q 'name expected for a type mark' error.txt
+          echo 'PASS defect reproduced: constrained function return type is invalid'
+      - name: Compile corrected manufacturer VHDL and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir fixed
+          cd fixed
           ghdl --version
-          ghdl -a --std=08 DVI_Constants.vhd
-          cp TMDS_Encoder_VENDOR_ASIS.vhd TMDS_Encoder.vhd
-          ghdl -a --std=08 TMDS_Encoder.vhd
+          ghdl -a --std=08 ../DVI_Constants.vhd
+          ghdl -a --std=08 ../TMDS_Encoder.vhd
+          ghdl -a --std=08 ../tb_vendor.vhd
+          ghdl -e --std=08 tb_vendor
+          ghdl -r --std=08 tb_vendor --stop-time=40us | tee result.txt
+          grep -q 'PASS vendor TMDS VHDL 256 values' result.txt
