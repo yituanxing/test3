@@ -1,0 +1,19 @@
+name: HDMI vendor VHDL syntax audit
+on:
+  push:
+    branches: [test/k7-vhdl-audit-20261205]
+permissions:
+  contents: read
+jobs:
+  vendor-vhdl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: Compile original vendor encoder (expected syntax check)
+        run: |
+          ghdl --version
+          ghdl -a --std=08 DVI_Constants.vhd
+          cp TMDS_Encoder_VENDOR_ASIS.vhd TMDS_Encoder.vhd
+          ghdl -a --std=08 TMDS_Encoder.vhd
